@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a5f">
+  <title>Zakupy Dom</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="header-left">
+      <span class="logo-dom">🏠</span>
+      <div class="subtitle">Zakupy Dom</div>
+    </div>
+    <div class="header-right">
+      <span class="wersja" data-wersja title="Wersja aplikacji"></span>
+      <button class="icon-btn" id="btn-ustawienia" hidden aria-label="Domownicy i ustawienia">⚙</button>
+      <button class="icon-btn small-txt" id="btn-wyloguj" hidden>Wyloguj</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <!-- LOGOWANIE -->
+  <section class="screen" id="ekran-logowanie" hidden>
+    <div class="card">
+      <div class="card-title">Zaloguj się</div>
+      <p class="muted">Rafał: ten sam e-mail i hasło co w Zadaniach RM. Domownicy: konto dodane w ⚙.</p>
+      <form id="form-logowanie">
+        <label>E-mail <input type="email" id="log-email" autocomplete="username" autocapitalize="off" required></label>
+        <label>Hasło <input type="password" id="log-haslo" autocomplete="current-password" required></label>
+        <button class="btn btn-main" type="submit">Zaloguj</button>
+        <div class="err" id="log-blad"></div>
+      </form>
+    </div>
+  </section>
+
+  <nav class="tabs" id="tabs" hidden>
+    <button data-tab="lista" class="on">📝 Lista</button>
+    <button data-tab="sklep">🛒 Sklep <span class="tab-ile" id="tab-ile"></span></button>
+    <button data-tab="paragony">🧾 Paragony</button>
+    <button data-tab="raport">📊 Raport</button>
+  </nav>
+
+  <!-- LISTA -->
+  <section class="screen" id="ekran-lista" hidden>
+    <div id="podpowiedzi"></div>
+    <form class="dodaj card" id="f-dodaj">
+      <div class="dodaj-wiersz">
+        <input type="text" id="d-nazwa" maxlength="80" placeholder="Dopisz, np. mleko" autocomplete="off" list="d-podpowiedz">
+        <datalist id="d-podpowiedz"></datalist>
+        <button class="btn btn-main" type="submit">Dodaj</button>
+      </div>
+      <div class="chips" id="d-opcje"></div>
+    </form>
+    <div id="lista"></div>
+    <div class="pasek-dol">
+      <div class="pasek-info" id="pasek-info"></div>
+      <button class="btn btn-main" data-akcja="do-sklepu">🛒 Idę do sklepu</button>
+    </div>
+  </section>
+
+  <!-- W SKLEPIE -->
+  <section class="screen" id="ekran-sklep" hidden>
+    <div id="sklep-lista"></div>
+    <div id="sklep-dol"></div>
+  </section>
+
+  <!-- PARAGONY -->
+  <section class="screen" id="ekran-paragony" hidden>
+    <div class="card dodaj-paragon">
+      <div class="card-title">Dodaj paragon</div>
+      <label class="btn btn-main btn-big plik-btn">📷 Zdjęcie paragonu
+        <input type="file" id="f-zdjecia" accept="image/*" multiple hidden>
+      </label>
+      <div class="small muted srodek">Długi paragon? Zaznacz 2–4 zdjęcia po kawałku, od góry do dołu.</div>
+      <button class="btn btn-ghost" data-akcja="recznie">✍️ Wpisz ręcznie</button>
+    </div>
+    <div id="paragony-lista"></div>
+  </section>
+
+  <!-- RAPORT -->
+  <section class="screen" id="ekran-raport" hidden>
+    <div id="raport"></div>
+  </section>
+
+  <!-- ARKUSZ (karta produktu, paragon, ustawienia) -->
+  <div class="tlo" id="tlo" hidden></div>
+  <div class="arkusz" id="arkusz" hidden role="dialog" aria-modal="true">
+    <div class="arkusz-uchwyt"></div>
+    <div class="row-between">
+      <div class="ark-nr" id="ark-nr"></div>
+      <button class="icon-btn dark" id="ark-zamknij" aria-label="Zamknij">✕</button>
+    </div>
+    <div id="ark-tresc"></div>
+  </div>
+
+  <div class="czekaj" id="czekaj" hidden><div class="czekaj-box"><div class="krec"></div><div id="czekaj-txt">Czytam paragon…</div></div></div>
+  <div class="toast" id="toast" hidden></div>
+</div>
+
+<script src="config.js?v=2"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>
