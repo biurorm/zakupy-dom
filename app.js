@@ -1,8 +1,8 @@
 // ZAKUPY DOM: domowa lista zakupów, odhaczanie w sklepie, paragony (zdjęcie czyta Claude), raport „czego więcej niż zwykle”
 // Baza: Supabase zadania-rm, tabele dom_* widoczne tylko dla domowników (setup.sql). Odczyt paragonu: funkcja serwer/paragon.
 // Bez config.js albo z ?proba: tryb próbny w tej przeglądarce (paragon „czyta się” przykładowo).
-const WERSJA = 'v3';
-const MAX_ZDJEC = 10; // tyle zdjęć jednego paragonu naraz (ten sam limit w serwer/paragon)
+const WERSJA = 'v4';
+const MAX_PLIKOW = 30; // tyle zdjęć/PDF naraz; i tak każdy kawałek AI czyta osobno, po kolei
 
 const KATEGORIE = ['Warzywa i owoce', 'Pieczywo', 'Nabiał i jajka', 'Mięso i ryby', 'Wędliny', 'Suche i przetwory', 'Mrożonki',
   'Słodycze i przekąski', 'Napoje', 'Alkohol', 'Chemia', 'Higiena i kosmetyki', 'Dziecko', 'Pies', 'Dom i inne', 'Kaucja i opłaty'];
@@ -82,12 +82,13 @@ function magazynSupabase(cfg) {
     // okazje z gazetek wysyła /zakupy z terminala; bez tabeli (setup-okazje.sql) po prostu ich nie ma
     async okazje() { const { data, error } = await sb.from('dom_okazje').select('*').or('do_dnia.is.null,do_dnia.gte.' + dzis()); return error ? [] : data; },
     async usunParagon(id) { const { error } = await sb.from('dom_paragony').delete().eq('id', id); blad(error); },
-    async odczytaj(obrazy, produkty) {
+    async odczytaj(pliki, produkty, kontekst) {
       const { data: s } = await sb.auth.getSession();
       const r = await fetch(cfg.supabaseUrl + '/functions/v1/paragon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseKey, Authorization: 'Bearer ' + (s.session?.access_token || '') },
-        body: JSON.stringify({ obrazy, produkty })
+        // stara wersja funkcji zna tylko „obrazy”: wysyłamy oba pola, nowa bierze „pliki”
+        body: JSON.stringify({ pliki, obrazy: pliki.filter(p => p.typ === 'obraz').map(p => p.data), produkty, kontekst })
       });
       let d = null; try { d = await r.json(); } catch (e) {}
       if (r.status === 404) throw new Error('Funkcja „paragon” nie jest jeszcze wdrożona w Supabase.');
@@ -173,8 +174,13 @@ function magazynProbny() {
         { id: 'o3', sklep: 'Aldi', produkt_id: null, nazwa: 'Kawa ziarnista 1 kg', cena: 39.99, cena_jedn: '39,99 zł/kg', mechanika: '1+1', warunek: '', zwykle: null, od_dnia: dzis(), do_dnia: za(5) }];
     },
     async usunParagon(pid) { pisz('zd-proba-paragony', PAR().filter(x => x.id !== pid)); pisz('zd-proba-pozycje', POZ().filter(x => x.paragon_id !== pid)); },
-    async odczytaj() {
+    async odczytaj(pliki, produkty, kontekst) {
       await new Promise(r => setTimeout(r, 1200));
+      // dalszy kawałek: pierwsza linia to zakładka z poprzedniego (aplikacja ma ją pominąć), na końcu SUMA
+      if (kontekst) return { sklep: '', data: '', suma: 62.57, uwagi: '', pozycje: [
+        { nazwa: 'Woda niegazowana 1,5 l', nazwa_paragon: 'WODA NGAZ 1,5L', produkt: 'Woda', kategoria: 'Napoje', ilosc: 2, jednostka: 'szt.', cena: 1.99, wartosc: 3.98, rabat: 0, niepewne: false },
+        { nazwa: 'Chleb żytni', nazwa_paragon: 'CHLEB ZYTNI 500G', produkt: '', kategoria: 'Pieczywo', ilosc: 1, jednostka: 'szt.', cena: 5.49, wartosc: 5.49, rabat: 0, niepewne: false },
+        { nazwa: 'Ser żółty plastry', nazwa_paragon: 'SER GOUDA PLAST 150G', produkt: '', kategoria: 'Nabiał i jajka', ilosc: 1, jednostka: 'szt.', cena: 9.47, wartosc: 9.47, rabat: 0, niepewne: false }] };
       return { sklep: 'Biedronka', data: dzis(), suma: 47.61, uwagi: '', pozycje: [
         { nazwa: 'Mleko 3,2% 1 l', nazwa_paragon: 'MLEKO UHT 3,2% 1L', produkt: 'Mleko', kategoria: 'Nabiał i jajka', ilosc: 2, jednostka: 'szt.', cena: 2.89, wartosc: 5.78, rabat: 0, niepewne: false },
         { nazwa: 'Masło extra', nazwa_paragon: 'MASLO EXTRA 200G', produkt: 'Masło', kategoria: 'Nabiał i jajka', ilosc: 1, jednostka: 'szt.', cena: 8.99, wartosc: 7.49, rabat: 1.5, niepewne: false },
@@ -360,7 +366,12 @@ function otworzArkusz(nr, html, szeroki) {
   $('#tlo').hidden = false; $('#arkusz').hidden = false; $('#arkusz').scrollTop = 0;
 }
 function zamknijArkusz() { $('#tlo').hidden = true; $('#arkusz').hidden = true; S.edycja = null; rysuj(); }
-$('#ark-zamknij').addEventListener('click', () => { if (S.edycja && !confirm('Zamknąć bez zapisu paragonu?')) return; zamknijArkusz(); });
+$('#ark-zamknij').addEventListener('click', () => {
+  const ed = S.edycja;
+  if (ed && ed.zrodlo === 'ai' && !ed.id && ed.pozycje.length) { zachowajPola(ed); zapiszSzkic(ed); zamknijArkusz(); toast('Paragon został jako szkic: dokończysz go w zakładce Paragony', 4000); return; }
+  if (ed && !confirm('Zamknąć bez zapisu paragonu?')) return; zamknijArkusz();
+});
+function zachowajPola(ed) { if (!$('#p-sklep')) return; ed.sklep = $('#p-sklep').value; ed.kiedy = $('#p-kiedy').value; ed.suma = $('#p-suma').value === '' ? '' : liczba($('#p-suma').value); }
 $('#tlo').addEventListener('click', () => { if (S.edycja) return; zamknijArkusz(); });
 
 function otworzProdukt(p) {
@@ -427,25 +438,99 @@ async function przygotujZdjecie(plik, bok = 2000) {
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
-$('#f-zdjecia').addEventListener('change', async (e) => {
-  const wszystkie = [...e.target.files]; e.target.value = '';
-  const pliki = wszystkie.slice(0, MAX_ZDJEC);
-  if (!pliki.length) return;
-  if (wszystkie.length > MAX_ZDJEC) toast(`Biorę pierwsze ${MAX_ZDJEC} zdjęć z ${wszystkie.length}. Resztę dodaj jako drugi paragon.`, 5000);
-  czekaj(pliki.length > 1 ? `Czytam paragon z ${pliki.length} zdjęć… (${pliki.length > 4 ? 'do 2 minut' : 'do minuty'})` : 'Czytam paragon… (zwykle 15–40 s)');
+// PDF (e-paragon albo skan): każda strona idzie osobno, jak kolejne zdjęcie. Biblioteka ładuje się dopiero przy pierwszym PDF.
+let pdfLib = null;
+const zaladujPdfLib = () => pdfLib || (pdfLib = new Promise((ok, zle) => {
+  if (window.PDFLib) return ok(window.PDFLib);
+  const s = document.createElement('script'); s.src = 'vendor/pdf-lib.min.js';
+  s.onload = () => ok(window.PDFLib); s.onerror = () => { pdfLib = null; zle(new Error('nie wczytała się obsługa PDF')); };
+  document.head.appendChild(s);
+}));
+const naBase64 = (bajty) => { let t = ''; for (let i = 0; i < bajty.length; i += 0x8000) t += String.fromCharCode.apply(null, bajty.subarray(i, i + 0x8000)); return btoa(t); };
+async function stronyPdf(plik) {
+  const bajty = new Uint8Array(await plik.arrayBuffer());
   try {
-    // przy wielu zdjęciach trochę mniejsze, żeby całość szybko poszła (paragon nadal czytelny)
-    const obrazy = await Promise.all(pliki.map(p => przygotujZdjecie(p, pliki.length > 4 ? 1600 : 2000)));
-    const d = await DB.odczytaj(obrazy, S.produkty.map(p => p.nazwa));
-    czekaj('');
-    const pozycje = (d.pozycje || []).map(x => ({ ...nowaPozycja(), ...x, produkt_id: dopasuj(x)?.id || '' }));
-    otworzPrzeglad({ kiedy: /^\d{4}-\d{2}-\d{2}$/.test(d.data || '') ? d.data : dzis(), sklep: d.sklep || '', suma: d.suma ?? '', zrodlo: 'ai', uwagi: d.uwagi || '', pozycje });
-  } catch (err) {
-    czekaj('');
-    otworzArkusz('Odczyt się nie udał', `<p>${esc(err.message)}</p><button class="btn btn-ghost" data-akcja="recznie">✍️ Wpisz ręcznie</button>`);
-    $('#ark-tresc [data-akcja="recznie"]').addEventListener('click', () => { $('#tlo').hidden = true; $('#arkusz').hidden = true; });
+    const { PDFDocument } = await zaladujPdfLib();
+    const pdf = await PDFDocument.load(bajty, { ignoreEncryption: true });
+    const n = pdf.getPageCount();
+    if (n <= 1) return [{ typ: 'pdf', data: naBase64(bajty) }];
+    const strony = [];
+    for (let i = 0; i < n; i++) { const nowy = await PDFDocument.create(); const [s] = await nowy.copyPages(pdf, [i]); nowy.addPage(s); strony.push({ typ: 'pdf', data: naBase64(await nowy.save()) }); }
+    return strony;
+  } catch (e) { return [{ typ: 'pdf', data: naBase64(bajty) }]; } // nie dało się podzielić: cały PDF jednym kawałkiem
+}
+const czyPdf = (p) => p.type === 'application/pdf' || /\.pdf$/i.test(p.name || '');
+async function naKawalki(pliki) {
+  const out = [];
+  for (const p of pliki) {
+    if (czyPdf(p)) out.push(...await stronyPdf(p));
+    else out.push({ typ: 'obraz', data: await przygotujZdjecie(p) });
   }
+  return out;
+}
+
+// Każdy kawałek czytany OSOBNO, po kolei (10 zdjęć naraz AI czytało niedokładnie). Dalszy kawałek dostaje końcówkę poprzedniego,
+// żeby pominąć zakładkę; drugi bezpiecznik: te same linie na styku usuwa sama aplikacja.
+const kluczLinii = (x) => bezOgonkow(x.nazwa_paragon || x.nazwa).replace(/[^a-z0-9]/g, '') + '|' + grosze(x.wartosc);
+function bezZakladki(stare, nowe) {
+  for (let k = Math.min(5, stare.length, nowe.length); k > 0; k--) {
+    const a = stare.slice(-k).map(kluczLinii), b = nowe.slice(0, k).map(kluczLinii);
+    if (a.every((x, i) => x === b[i])) return nowe.slice(k);
+  }
+  return nowe;
+}
+async function czytajKawalki(kawalki, ed) {
+  for (let i = 0; i < kawalki.length; i++) {
+    const numer = (ed.kawalki || 0) + 1;
+    czekaj(`Czytam ${kawalki.length > 1 ? `kawałek ${i + 1} z ${kawalki.length}` : numer > 1 ? `kawałek ${numer}` : 'paragon'}…${ed.pozycje.length ? ` (mam już ${ed.pozycje.length} poz.)` : ''} Zwykle 15–40 s.`);
+    const kontekst = ed.pozycje.length ? { numer, poprzednie: ed.pozycje.slice(-4).map(x => `${x.nazwa_paragon || x.nazwa} · ${ileTxt(x.wartosc)}`) } : null;
+    let d;
+    try { d = await DB.odczytaj([kawalki[i]], S.produkty.map(p => p.nazwa), kontekst); }
+    catch (err) {
+      const reszta = kawalki.length - i;
+      ed.uwagi = [ed.uwagi, `Kawałek ${numer} nie odczytany (${err.message}).${reszta > 1 ? ` Nie czytałem też ${reszta - 1} kolejnych.` : ''} Dodaj go jeszcze raz przyciskiem „Dodaj dalszy kawałek”.`].filter(Boolean).join(' ');
+      return false;
+    }
+    const nowe = bezZakladki(ed.pozycje, (d.pozycje || []).map(x => ({ ...nowaPozycja(), ...x, produkt_id: dopasuj(x)?.id || '' })));
+    ed.pozycje.push(...nowe);
+    ed.kawalki = numer;
+    if (!ed.sklep && d.sklep) ed.sklep = d.sklep;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d.data || '') && (!ed.dataZAi)) { ed.kiedy = d.data; ed.dataZAi = true; }
+    if (Number(d.suma) > 0) ed.suma = Number(d.suma);
+    if (d.uwagi) ed.uwagi = [ed.uwagi, kawalki.length > 1 || numer > 1 ? `Kawałek ${numer}: ${d.uwagi}` : d.uwagi].filter(Boolean).join(' ');
+    zapiszSzkic(ed);
+  }
+  return true;
+}
+async function dodajPliki(lista, ed) {
+  const wszystkie = [...lista].slice(0, MAX_PLIKOW);
+  if (!wszystkie.length) return;
+  czekaj('Przygotowuję…');
+  try {
+    const kawalki = await naKawalki(wszystkie);
+    await czytajKawalki(kawalki, ed);
+  } catch (err) { ed.uwagi = [ed.uwagi, 'Nie udało się przygotować pliku: ' + err.message].filter(Boolean).join(' '); }
+  czekaj('');
+  if (!ed.pozycje.length) {
+    usunSzkic();
+    otworzArkusz('Odczyt się nie udał', `<p>${esc(ed.uwagi || 'Nic nie odczytano.')}</p><button class="btn btn-ghost" data-akcja="recznie">✍️ Wpisz ręcznie</button>`);
+    $('#ark-tresc [data-akcja="recznie"]').addEventListener('click', () => { $('#tlo').hidden = true; $('#arkusz').hidden = true; });
+    return;
+  }
+  otworzPrzeglad(ed);
+}
+const nowySzkic = () => ({ kiedy: dzis(), sklep: '', suma: '', zrodlo: 'ai', uwagi: '', pozycje: [], kawalki: 0 });
+$('#f-zdjecia').addEventListener('change', (e) => {
+  const pliki = [...e.target.files]; e.target.value = '';
+  const ed = S.dokladaj || nowySzkic(); S.dokladaj = null;
+  dodajPliki(pliki, ed);
 });
+
+// Szkic: niezapisany paragon zostaje w telefonie, można dokładać kawałki później albo dokończyć po zamknięciu aplikacji
+const SZKIC = 'zd-szkic-paragonu';
+function zapiszSzkic(ed) { if (ed && !ed.id && ed.pozycje.length) try { localStorage.setItem(SZKIC, JSON.stringify({ ...ed, zapisano: Date.now() })); } catch (e) {} }
+function usunSzkic() { try { localStorage.removeItem(SZKIC); } catch (e) {} }
+function wczytajSzkic() { try { const s = JSON.parse(localStorage.getItem(SZKIC)); return s && Array.isArray(s.pozycje) && s.pozycje.length ? s : null; } catch (e) { return null; } }
 const nowaPozycja = () => ({ nazwa: '', nazwa_paragon: '', produkt_id: '', kategoria: 'Dom i inne', ilosc: 1, jednostka: 'szt.', cena: 0, wartosc: 0, rabat: 0, niepewne: false });
 // pozycja z paragonu → produkt z listy: nazwa wskazana przez AI, wcześniejsze nazwy z paragonów (aliasy), ta sama nazwa
 function dopasuj(x) {
@@ -481,6 +566,8 @@ function otworzPrzeglad(ed) {
         <select class="pp-prod" data-f="produkt_id" aria-label="Produkt z listy">${opcjeProd(x.produkt_id)}</select></div>
       ${x.nazwa_paragon || x.rabat ? `<div class="pp-zrodlo">${x.nazwa_paragon ? 'na paragonie: ' + esc(x.nazwa_paragon) : ''}${x.rabat ? ` · rabat ${zl(x.rabat)}` : ''}</div>` : ''}
     </div>`).join('')}</div>
+    ${ed.id ? '' : `<button class="btn btn-ghost" id="p-dalej">📷 Dodaj dalszy kawałek (zdjęcie albo PDF)</button>
+    <div class="small muted srodek">${ed.kawalki ? `Odczytane kawałki: ${ed.kawalki}. ` : ''}Długi paragon? Fotografuj po kawałku i dokładaj tutaj, każdy AI czyta osobno.</div>`}
     <button class="btn btn-ghost" id="p-dodaj-poz">＋ Dodaj pozycję</button>
     <button class="btn btn-main btn-big" id="p-zapisz">💾 Zapisz paragon</button>
     <div class="small muted" style="margin-top:8px">„➕ dodaj do stałej listy” tworzy produkt na liście. Wybrany produkt zapamięta nazwę z paragonu i następnym razem dopasuje się sam.</div>`, true);
@@ -503,11 +590,15 @@ $('#ark-tresc').addEventListener('input', (e) => {
   if (f === 'ilosc' || f === 'wartosc') x[f] = liczba(e.target.value); else x[f] = e.target.value;
   if (f === 'produkt_id' && produkt(x.produkt_id)) { x.kategoria = produkt(x.produkt_id).kategoria; box.querySelector('[data-f="kategoria"]').value = x.kategoria; }
   if (f === 'wartosc') liczZgodnosc();
+  if (ed.zrodlo === 'ai') { zachowajPola(ed); zapiszSzkic(ed); }
 });
 $('#ark-tresc').addEventListener('change', (e) => { if (S.edycja && e.target.matches('select')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 $('#ark-tresc').addEventListener('click', async (e) => {
   const ed = S.edycja; if (!ed) return;
-  const zachowaj = () => { ed.sklep = $('#p-sklep').value; ed.kiedy = $('#p-kiedy').value; ed.suma = $('#p-suma').value === '' ? '' : liczba($('#p-suma').value); };
+  const zachowaj = () => zachowajPola(ed);
+  if (e.target.id === 'p-dalej') { zachowaj(); ed.zrodlo = ed.zrodlo === 'recznie' && ed.pozycje.every(x => !String(x.nazwa).trim()) ? 'ai' : ed.zrodlo;
+    if (ed.zrodlo === 'ai') ed.pozycje = ed.pozycje.filter(x => String(x.nazwa).trim());
+    S.dokladaj = ed; $('#f-zdjecia').click(); return; }
   const u = e.target.closest('[data-usun-poz]');
   if (u) { zachowaj(); ed.pozycje.splice(Number(u.dataset.usunPoz), 1); otworzPrzeglad(ed); return; }
   if (e.target.id === 'p-dodaj-poz') { zachowaj(); ed.pozycje.push(nowaPozycja()); otworzPrzeglad(ed); setTimeout(() => $$('#p-pozycje .pp').pop()?.querySelector('input')?.focus(), 50); return; }
@@ -526,6 +617,7 @@ $('#ark-tresc').addEventListener('click', async (e) => {
       pozycje: ed.pozycje.map(x => ({ nazwa: String(x.nazwa).trim().slice(0, 80), nazwa_paragon: x.nazwa_paragon || '', produkt_id: produkt(x.produkt_id) ? x.produkt_id : null,
         nowy_produkt: x.produkt_id === '+nowy', staly: true, kategoria: x.kategoria, ilosc: x.ilosc, jednostka: x.jednostka,
         cena: grosze(x.cena || (x.ilosc ? x.wartosc / x.ilosc : 0)), wartosc: grosze(x.wartosc), rabat: grosze(x.rabat || 0) })) });
+    if (!ed.id) usunSzkic();
     S.edycja = null; zamknijArkusz(); await odswiez(); pokazZakladke('paragony'); toast('Paragon zapisany');
   } catch (err) { e.target.disabled = false; toast('Nie zapisało się: ' + err.message, 6000); }
 });
@@ -535,11 +627,19 @@ function rysujParagony() {
   const grupy = {};
   S.paragony.forEach(p => (grupy[mies(p.kiedy)] ||= []).push(p));
   const ile = (pid) => S.pozycje.filter(x => x.paragon_id === pid).length;
+  const sz = wczytajSzkic();
+  $('#szkic').innerHTML = sz ? `<div class="card szkic"><div><b>📝 Niedokończony paragon</b><div class="small muted">${esc(sz.sklep || 'Sklep?')} · ${sz.pozycje.length} poz. · ${zl(sz.pozycje.reduce((s, x) => s + (Number(x.wartosc) || 0), 0))}${sz.kawalki ? ' · kawałków: ' + sz.kawalki : ''}</div></div>
+    <div class="szkic-akcje"><button class="btn btn-main" data-szkic="dokoncz">Dokończ</button><button class="link czerwony" data-szkic="usun">Usuń</button></div></div>` : '';
   $('#paragony-lista').innerHTML = Object.keys(grupy).length ? Object.entries(grupy).map(([mk, l]) => `<div class="sekcja-tytul">${nazwaMies(mk)} <span class="mies-suma">${zl(l.reduce((s, p) => s + Number(p.suma), 0))}</span></div>
     ${l.map(p => `<button class="card par" data-par="${p.id}"><span class="par-glowa"><b>${esc(p.sklep || 'Sklep')}</b><span class="small muted">${dataPL(p.kiedy)} · ${ile(p.id)} poz.${Number(p.rabaty) > 0 ? ' · rabaty ' + zl(p.rabaty) : ''}</span></span>
       ${p.zrodlo === 'ai' ? '<span class="znaczek ai">AI</span>' : ''}<span class="par-kwota">${zl(p.suma)}</span></button>`).join('')}`).join('')
     : '<div class="pusto">Nie ma jeszcze paragonów. Zrób zdjęcie po najbliższych zakupach.</div>';
 }
+$('#szkic').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-szkic]'); if (!b) return;
+  if (b.dataset.szkic === 'usun') { if (confirm('Usunąć niedokończony paragon?')) { usunSzkic(); rysuj(); } return; }
+  const sz = wczytajSzkic(); if (sz) otworzPrzeglad(sz);
+});
 $('#paragony-lista').addEventListener('click', (e) => {
   const b = e.target.closest('[data-par]'); if (!b) return;
   const p = S.paragony.find(x => x.id === b.dataset.par); if (!p) return;
@@ -654,3 +754,5 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     przeladowano = true; location.reload();
   });
 }
+// główny przycisk „Zdjęcie albo PDF” zawsze zaczyna NOWY paragon (gdyby wcześniej anulowano wybór dalszego kawałka)
+$$('.plik-btn').forEach(el => el.addEventListener('click', () => { S.dokladaj = null; }));

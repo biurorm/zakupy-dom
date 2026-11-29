@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div class="app">
@@ -79,12 +79,13 @@
   <section class="screen" id="ekran-paragony" hidden>
     <div class="card dodaj-paragon">
       <div class="card-title">Dodaj paragon</div>
-      <label class="btn btn-main btn-big plik-btn">📷 Zdjęcie paragonu
-        <input type="file" id="f-zdjecia" accept="image/*" multiple hidden>
+      <label class="btn btn-main btn-big plik-btn">📷 Zdjęcie albo PDF paragonu
+        <input type="file" id="f-zdjecia" accept="image/*,application/pdf,.pdf" multiple hidden>
       </label>
-      <div class="small muted srodek">Długi paragon? Zaznacz do 10 zdjęć po kawałku, od góry do dołu.</div>
+      <div class="small muted srodek">Długi paragon? Zrób zdjęcie górnej części, a dalsze kawałki dokładaj przyciskiem „Dodaj dalszy kawałek”. Można też zaznaczyć kilka zdjęć naraz, AI przeczyta je po kolei.</div>
       <button class="btn btn-ghost" data-akcja="recznie">✍️ Wpisz ręcznie</button>
     </div>
+    <div id="szkic"></div>
     <div id="paragony-lista"></div>
   </section>
 
@@ -108,8 +109,8 @@
   <div class="toast" id="toast" hidden></div>
 </div>
 
-<script src="config.js?v=3"></script>
+<script src="config.js?v=4"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

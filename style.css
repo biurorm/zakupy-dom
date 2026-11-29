@@ -240,3 +240,6 @@ input:focus, select:focus { outline: 2px solid var(--brand-light); outline-offse
 .znaczek.promo { background: #dcfce7; color: #166534; }
 .promo-txt { color: #166534 !important; font-weight: 600; }
 .okazje .chip { white-space: nowrap; flex: none; }
+.szkic { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 2px dashed #e0b84a; background: #fffaf0; }
+.szkic-akcje { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+#p-dalej { margin-top: 10px; }
