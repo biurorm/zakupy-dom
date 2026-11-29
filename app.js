@@ -1,7 +1,8 @@
 // ZAKUPY DOM: domowa lista zakupów, odhaczanie w sklepie, paragony (zdjęcie czyta Claude), raport „czego więcej niż zwykle”
 // Baza: Supabase zadania-rm, tabele dom_* widoczne tylko dla domowników (setup.sql). Odczyt paragonu: funkcja serwer/paragon.
 // Bez config.js albo z ?proba: tryb próbny w tej przeglądarce (paragon „czyta się” przykładowo).
-const WERSJA = 'v2';
+const WERSJA = 'v3';
+const MAX_ZDJEC = 10; // tyle zdjęć jednego paragonu naraz (ten sam limit w serwer/paragon)
 
 const KATEGORIE = ['Warzywa i owoce', 'Pieczywo', 'Nabiał i jajka', 'Mięso i ryby', 'Wędliny', 'Suche i przetwory', 'Mrożonki',
   'Słodycze i przekąski', 'Napoje', 'Alkohol', 'Chemia', 'Higiena i kosmetyki', 'Dziecko', 'Pies', 'Dom i inne', 'Kaucja i opłaty'];
@@ -419,19 +420,22 @@ async function zakonczZakupy() {
 
 // ===================== PARAGONY: ZDJĘCIE → ODCZYT =====================
 // zdjęcie zmniejszone w telefonie (dłuższy bok 2000 px, JPEG), żeby szybko poszło i nie przekroczyło limitu
-async function przygotujZdjecie(plik) {
+async function przygotujZdjecie(plik, bok = 2000) {
   const bmp = await createImageBitmap(plik);
-  const skala = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  const skala = Math.min(1, bok / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * skala); c.height = Math.round(bmp.height * skala);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
 $('#f-zdjecia').addEventListener('change', async (e) => {
-  const pliki = [...e.target.files].slice(0, 4); e.target.value = '';
+  const wszystkie = [...e.target.files]; e.target.value = '';
+  const pliki = wszystkie.slice(0, MAX_ZDJEC);
   if (!pliki.length) return;
-  czekaj(pliki.length > 1 ? `Czytam paragon z ${pliki.length} zdjęć… (do minuty)` : 'Czytam paragon… (zwykle 15–40 s)');
+  if (wszystkie.length > MAX_ZDJEC) toast(`Biorę pierwsze ${MAX_ZDJEC} zdjęć z ${wszystkie.length}. Resztę dodaj jako drugi paragon.`, 5000);
+  czekaj(pliki.length > 1 ? `Czytam paragon z ${pliki.length} zdjęć… (${pliki.length > 4 ? 'do 2 minut' : 'do minuty'})` : 'Czytam paragon… (zwykle 15–40 s)');
   try {
-    const obrazy = await Promise.all(pliki.map(przygotujZdjecie));
+    // przy wielu zdjęciach trochę mniejsze, żeby całość szybko poszła (paragon nadal czytelny)
+    const obrazy = await Promise.all(pliki.map(p => przygotujZdjecie(p, pliki.length > 4 ? 1600 : 2000)));
     const d = await DB.odczytaj(obrazy, S.produkty.map(p => p.nazwa));
     czekaj('');
     const pozycje = (d.pozycje || []).map(x => ({ ...nowaPozycja(), ...x, produkt_id: dopasuj(x)?.id || '' }));
