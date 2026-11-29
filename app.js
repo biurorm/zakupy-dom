@@ -92,6 +92,8 @@ function magazynSupabase(cfg) {
       });
       let d = null; try { d = await r.json(); } catch (e) {}
       if (r.status === 404) throw new Error('Funkcja „paragon” nie jest jeszcze wdrożona w Supabase.');
+      // stara funkcja (do v3) nie zna PDF i odpowiada „Brak zdjęcia”
+      if (d?.blad === 'Brak zdjęcia' && pliki.some(p => p.typ === 'pdf')) throw new Error('Na serwerze jest stara funkcja „paragon”, która nie czyta PDF. Wklej nową wersję w Supabase (Edge Functions › paragon › Code › Deploy).');
       if (!r.ok || !d || d.blad) throw new Error(d?.blad || d?.message || ('błąd serwera ' + r.status));
       return d;
     },
