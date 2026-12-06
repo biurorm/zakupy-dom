@@ -243,3 +243,13 @@ input:focus, select:focus { outline: 2px solid var(--brand-light); outline-offse
 .szkic { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 2px dashed #e0b84a; background: #fffaf0; }
 .szkic-akcje { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
 #p-dalej { margin-top: 10px; }
+
+/* KOLORY KATEGORII (v5): kolor działu na nagłówku, pasek przy produkcie, kropka w wyborze i raporcie */
+.sekcja-tytul.kat { color: var(--kc); display: flex; align-items: center; gap: 7px; }
+.sekcja-tytul.kat::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--kc); }
+.kat-pasek { border-left: 6px solid var(--kc); }
+.poz.kat-pasek { padding-left: 8px; }
+.chip-kat::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--kc); margin-right: 6px; vertical-align: 1px; }
+.chip-kat.on { background: var(--kc); border-color: var(--kc); }
+.chip-kat.on::before { background: #fff; }
+.kropka { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--kc); margin-right: 6px; vertical-align: 1px; }

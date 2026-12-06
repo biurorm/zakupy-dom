@@ -1,11 +1,18 @@
 // ZAKUPY DOM: domowa lista zakupów, odhaczanie w sklepie, paragony (zdjęcie czyta Claude), raport „czego więcej niż zwykle”
 // Baza: Supabase zadania-rm, tabele dom_* widoczne tylko dla domowników (setup.sql). Odczyt paragonu: funkcja serwer/paragon.
 // Bez config.js albo z ?proba: tryb próbny w tej przeglądarce (paragon „czyta się” przykładowo).
-const WERSJA = 'v4';
+const WERSJA = 'v5';
 const MAX_PLIKOW = 30; // tyle zdjęć/PDF naraz; i tak każdy kawałek AI czyta osobno, po kolei
 
 const KATEGORIE = ['Warzywa i owoce', 'Pieczywo', 'Nabiał i jajka', 'Mięso i ryby', 'Wędliny', 'Suche i przetwory', 'Mrożonki',
   'Słodycze i przekąski', 'Napoje', 'Alkohol', 'Chemia', 'Higiena i kosmetyki', 'Dziecko', 'Pies', 'Dom i inne', 'Kaucja i opłaty'];
+// kolor działu: ten sam na liście, w sklepie i w raporcie, żeby w sklepie od razu widać, który regał
+const KOLORY = { 'Warzywa i owoce': '#16a34a', 'Pieczywo': '#d97706', 'Nabiał i jajka': '#3b82f6', 'Mięso i ryby': '#dc2626', 'Wędliny': '#be185d',
+  'Suche i przetwory': '#a16207', 'Mrożonki': '#06b6d4', 'Słodycze i przekąski': '#a855f7', 'Napoje': '#0d9488', 'Alkohol': '#7f1d1d', 'Chemia': '#4f46e5',
+  'Higiena i kosmetyki': '#ec4899', 'Dziecko': '#84cc16', 'Pies': '#78350f', 'Dom i inne': '#64748b', 'Kaucja i opłaty': '#94a3b8' };
+const ZAPAS = ['#0369a1', '#9333ea', '#15803d', '#b91c1c', '#c026d3', '#0f766e'];
+function kolor(k) { if (KOLORY[k]) return KOLORY[k]; let h = 0; for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ZAPAS[h % ZAPAS.length]; }
+const kc = (k) => `style="--kc:${kolor(k)}"`;
 const JEDNOSTKI = ['szt.', 'opak.', 'kg', 'l', 'zgrz.'];
 const SKLEPY = ['Biedronka', 'Lidl', 'Kaufland', 'Auchan', 'Dino', 'Rossmann', 'Żabka'];
 const MIES = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
@@ -306,12 +313,12 @@ function rysujListe() {
   const N = S.nowy;
   $('#d-opcje').innerHTML = `<button type="button" class="chip${N.staly ? ' on' : ''}" data-staly="1">📌 Na stałe</button>
     <button type="button" class="chip${!N.staly ? ' on' : ''}" data-staly="0">Tylko tym razem</button><span class="chips-sep"></span>
-    ${wszystkieKategorie().filter(k => k !== 'Kaucja i opłaty').map(k => `<button type="button" class="chip chip-mala${N.kategoria === k ? ' on' : ''}" data-kat="${esc(k)}">${esc(k)}</button>`).join('')}`;
+    ${wszystkieKategorie().filter(k => k !== 'Kaucja i opłaty').map(k => `<button type="button" class="chip chip-mala chip-kat${N.kategoria === k ? ' on' : ''}" ${kc(k)} data-kat="${esc(k)}">${esc(k)}</button>`).join('')}`;
   $('#d-podpowiedz').innerHTML = S.produkty.map(p => `<option value="${esc(p.nazwa)}">`).join('');
 
   const grupy = wszystkieKategorie().map(k => [k, S.produkty.filter(p => p.kategoria === k)]).filter(([, l]) => l.length);
-  $('#lista').innerHTML = grupy.length ? grupy.map(([k, l]) => `<div class="sekcja-tytul">${esc(k)} <span class="muted">${l.filter(p => p.trzeba).length ? '· ' + l.filter(p => p.trzeba).length + ' do kupienia' : ''}</span></div>
-    ${l.map(p => `<div class="poz${p.trzeba ? ' trzeba' : ''}">
+  $('#lista').innerHTML = grupy.length ? grupy.map(([k, l]) => `<div class="sekcja-tytul kat" ${kc(k)}>${esc(k)} <span class="muted">${l.filter(p => p.trzeba).length ? '· ' + l.filter(p => p.trzeba).length + ' do kupienia' : ''}</span></div>
+    ${l.map(p => `<div class="poz kat-pasek${p.trzeba ? ' trzeba' : ''}" ${kc(k)}>
       <button class="ptaszek" data-tog="${p.id}" aria-label="${p.trzeba ? 'Nie trzeba' : 'Trzeba kupić'}">${p.trzeba ? '✓' : ''}</button>
       <button class="poz-nazwa" data-tog="${p.id}">${esc(p.nazwa)}${p.staly ? '' : ' <span class="znaczek">tylko tym razem</span>'}${okazjeProduktu(p.id).map(o => ` <span class="znaczek promo">🏷️ ${okazjaTxt(o)}</span>`).join('')}${p.uwagi ? `<span class="poz-uwagi">${esc(p.uwagi)}</span>` : ''}</button>
       <div class="licznik"><button data-minus="${p.id}" aria-label="Mniej">−</button><span>${ileTxt(p.ile)}<small> ${esc(p.jednostka)}</small></span><button data-plus="${p.id}" aria-label="Więcej">+</button></div>
@@ -414,7 +421,7 @@ function rysujSklep() {
   if (!l.length) { $('#sklep-lista').innerHTML = '<div class="pusto">Nic do kupienia. Zaznacz produkty na zakładce 📝 Lista.</div>'; $('#sklep-dol').innerHTML = ''; return; }
   const grupy = wszystkieKategorie().map(k => [k, l.filter(p => p.kategoria === k)]).filter(([, x]) => x.length);
   $('#sklep-lista').innerHTML = `<div class="info postep"><b>${kup} z ${l.length}</b> w koszyku<div class="pasek"><i style="width:${Math.round(kup / l.length * 100)}%"></i></div></div>
-    ${grupy.map(([k, x]) => `<div class="sekcja-tytul">${esc(k)}</div>${x.sort((a, b) => a.kupione - b.kupione).map(p => `<button class="odhacz${p.kupione ? ' kupione' : ''}" data-kup="${p.id}">
+    ${grupy.map(([k, x]) => `<div class="sekcja-tytul kat" ${kc(k)}>${esc(k)}</div>${x.sort((a, b) => a.kupione - b.kupione).map(p => `<button class="odhacz kat-pasek${p.kupione ? ' kupione' : ''}" ${kc(k)} data-kup="${p.id}">
       <span class="kratka">${p.kupione ? '✓' : ''}</span><span class="odhacz-nazwa">${esc(p.nazwa)}${okazjeProduktu(p.id).map(o => `<span class="poz-uwagi promo-txt">🏷️ ${okazjaTxt(o)}${o.warunek ? ', ' + esc(o.warunek) : ''}</span>`).join('')}${p.uwagi ? `<span class="poz-uwagi">${esc(p.uwagi)}</span>` : ''}</span><span class="odhacz-ile">${ileTxt(p.ile)} ${esc(p.jednostka)}</span></button>`).join('')}`).join('')}`;
   $('#sklep-dol').innerHTML = `<div class="card koniec"><div class="card-title">Po zakupach</div>
     <div class="small muted">Odhaczone stałe wrócą na listę jako „nie trzeba”, jednorazowe znikną, nieodhaczone zostaną na następny raz. Kwoty i produkty zapisze paragon.</div>
@@ -717,7 +724,7 @@ function rysujRaport() {
       wiecej.length ? `<table class="tab-r"><tr><th>Produkt</th><th>teraz</th><th>zwykle</th><th>różnica</th></tr>${wiecej.map(o => `<tr><td>${esc(o.nazwa)}<small>${ileTxt(Math.round(o.ilosc * 10) / 10)} ${esc(o.jedn)} (zwykle ${ileTxt(Math.round(o.zwyklIl * 10) / 10)})</small></td><td>${zl0(o.wartosc)}</td><td>${zl0(o.zwyklW)}</td><td>${roznica(o.wartosc - o.zwyklW)}</td></tr>`).join('')}</table>`
       : nP ? '<div class="small muted">Nic nie odstaje, kupujecie jak zwykle.</div>' : '')}
     ${karta('📦 Kategorie', nP ? `Teraz i zwykle${biezacy ? ' do tego dnia' : ''} (średnia z ${nP} mies.).` : '',
-      `<table class="tab-r"><tr><th>Kategoria</th><th>teraz</th>${nP ? '<th>zwykle</th><th>różnica</th>' : ''}</tr>${katL.map(x => `<tr><td>${esc(x.k)}<div class="pasek-r"><i style="width:${Math.round(x.teraz / maxKat * 100)}%"></i></div></td><td>${zl0(x.teraz)}</td>${nP ? `<td>${zl0(x.zwykle)}</td><td>${Math.abs(x.teraz - x.zwykle) >= 1 ? roznica(x.teraz - x.zwykle) : '–'}</td>` : ''}</tr>`).join('')}</table>`)}
+      `<table class="tab-r"><tr><th>Kategoria</th><th>teraz</th>${nP ? '<th>zwykle</th><th>różnica</th>' : ''}</tr>${katL.map(x => `<tr><td><span class="kropka" ${kc(x.k)}></span>${esc(x.k)}<div class="pasek-r"><i style="width:${Math.round(x.teraz / maxKat * 100)}%;background:${kolor(x.k)}"></i></div></td><td>${zl0(x.teraz)}</td>${nP ? `<td>${zl0(x.zwykle)}</td><td>${Math.abs(x.teraz - x.zwykle) >= 1 ? roznica(x.teraz - x.zwykle) : '–'}</td>` : ''}</tr>`).join('')}</table>`)}
     ${karta('💸 Ceny w górę', 'Średnia cena za sztukę albo kilogram w tym miesiącu wobec zwykłej ceny z pół roku.',
       ceny.length ? `<table class="tab-r"><tr><th>Produkt</th><th>było</th><th>teraz</th><th>zmiana</th></tr>${ceny.map(c => `<tr><td>${esc(c.nazwa)}<small>za ${esc(c.jedn)}</small></td><td>${zl(c.bylo)}</td><td>${zl(c.teraz)}</td><td class="plus">+${proc(c.teraz, c.bylo)}%</td></tr>`).join('')}</table>` : '')}
     ${karta('🆕 Nowe w tym miesiącu', 'Nie było ich na paragonach w poprzednich miesiącach.',
