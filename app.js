@@ -1,11 +1,12 @@
 // ZAKUPY DOM: domowa lista zakupów, odhaczanie w sklepie, paragony (zdjęcie czyta Claude), raport „czego więcej niż zwykle”
 // Baza: Supabase zadania-rm, tabele dom_* widoczne tylko dla domowników (setup.sql). Odczyt paragonu: funkcja serwer/paragon.
 // Bez config.js albo z ?proba: tryb próbny w tej przeglądarce (paragon „czyta się” przykładowo).
-const WERSJA = 'v5';
+const WERSJA = 'v6';
 const MAX_PLIKOW = 30; // tyle zdjęć/PDF naraz; i tak każdy kawałek AI czyta osobno, po kolei
 
-const KATEGORIE = ['Warzywa i owoce', 'Pieczywo', 'Nabiał i jajka', 'Mięso i ryby', 'Wędliny', 'Suche i przetwory', 'Mrożonki',
-  'Słodycze i przekąski', 'Napoje', 'Alkohol', 'Chemia', 'Higiena i kosmetyki', 'Dziecko', 'Pies', 'Dom i inne', 'Kaucja i opłaty'];
+// kolejność = trasa przez Lidla (06.12.2026): od wejścia warzywa i pieczywo, lodówki, regały, chemia, mrożonki na koniec (nie rozmarzają)
+const KATEGORIE = ['Warzywa i owoce', 'Pieczywo', 'Nabiał i jajka', 'Wędliny', 'Mięso i ryby', 'Suche i przetwory', 'Słodycze i przekąski',
+  'Napoje', 'Alkohol', 'Chemia', 'Higiena i kosmetyki', 'Dziecko', 'Pies', 'Dom i inne', 'Mrożonki', 'Kaucja i opłaty'];
 // kolor działu: ten sam na liście, w sklepie i w raporcie, żeby w sklepie od razu widać, który regał
 const KOLORY = { 'Warzywa i owoce': '#16a34a', 'Pieczywo': '#d97706', 'Nabiał i jajka': '#3b82f6', 'Mięso i ryby': '#dc2626', 'Wędliny': '#be185d',
   'Suche i przetwory': '#a16207', 'Mrożonki': '#06b6d4', 'Słodycze i przekąski': '#a855f7', 'Napoje': '#0d9488', 'Alkohol': '#7f1d1d', 'Chemia': '#4f46e5',
