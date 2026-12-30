@@ -11,21 +11,24 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="rm.css?v=7">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <div class="app">
 
   <header>
-    <div class="header-left">
       <span class="logo-dom">🏠</span>
       <div class="subtitle">Zakupy Dom</div>
-    </div>
-    <div class="header-right">
-      <span class="wersja" data-wersja title="Wersja aplikacji"></span>
+      <nav class="tabs" id="tabs" hidden>
+    <button data-tab="lista" class="on">📝 Lista</button>
+    <button data-tab="sklep">🛒 Sklep <span class="tab-ile" id="tab-ile"></span></button>
+    <button data-tab="paragony">🧾 Paragony</button>
+    <button data-tab="raport">📊 Raport</button>
+  </nav>
+    <span class="wersja" data-wersja title="Wersja aplikacji"></span>
       <button class="icon-btn" id="btn-ustawienia" hidden aria-label="Domownicy i ustawienia">⚙</button>
       <button class="icon-btn small-txt" id="btn-wyloguj" hidden>Wyloguj</button>
-    </div>
   </header>
 
   <div class="banner" id="banner" hidden></div>
@@ -44,17 +47,11 @@
     </div>
   </section>
 
-  <nav class="tabs" id="tabs" hidden>
-    <button data-tab="lista" class="on">📝 Lista</button>
-    <button data-tab="sklep">🛒 Sklep <span class="tab-ile" id="tab-ile"></span></button>
-    <button data-tab="paragony">🧾 Paragony</button>
-    <button data-tab="raport">📊 Raport</button>
-  </nav>
 
   <!-- LISTA -->
   <section class="screen" id="ekran-lista" hidden>
-    <div id="podpowiedzi"></div>
-    <form class="dodaj card" id="f-dodaj">
+    <div class="panel-z">
+    <form class="dodaj" id="f-dodaj">
       <div class="dodaj-wiersz">
         <input type="text" id="d-nazwa" maxlength="80" placeholder="Dopisz, np. mleko" autocomplete="off" list="d-podpowiedz">
         <datalist id="d-podpowiedz"></datalist>
@@ -62,10 +59,14 @@
       </div>
       <div class="chips" id="d-opcje"></div>
     </form>
-    <div id="lista"></div>
+    </div>
+    <div class="tresc">
+    <div id="podpowiedzi"></div>
+<div id="lista"></div>
     <div class="pasek-dol">
       <div class="pasek-info" id="pasek-info"></div>
       <button class="btn btn-main" data-akcja="do-sklepu">🛒 Idę do sklepu</button>
+    </div>
     </div>
   </section>
 
@@ -77,7 +78,8 @@
 
   <!-- PARAGONY -->
   <section class="screen" id="ekran-paragony" hidden>
-    <div class="card dodaj-paragon">
+    <div class="panel-z">
+    <div class="dodaj-paragon">
       <div class="card-title">Dodaj paragon</div>
       <label class="btn btn-main btn-big plik-btn">📷 Zdjęcie albo PDF paragonu
         <input type="file" id="f-zdjecia" accept="image/*,application/pdf,.pdf" multiple hidden>
@@ -85,8 +87,11 @@
       <div class="small muted srodek">Długi paragon? Zrób zdjęcie górnej części, a dalsze kawałki dokładaj przyciskiem „Dodaj dalszy kawałek”. Można też zaznaczyć kilka zdjęć naraz, AI przeczyta je po kolei.</div>
       <button class="btn btn-ghost" data-akcja="recznie">✍️ Wpisz ręcznie</button>
     </div>
+    </div>
+    <div class="tresc">
     <div id="szkic"></div>
     <div id="paragony-lista"></div>
+    </div>
   </section>
 
   <!-- RAPORT -->
@@ -111,6 +116,7 @@
 
 <script src="config.js?v=6"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=6"></script>
+<script src="ikony.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

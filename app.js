@@ -1,7 +1,7 @@
 // ZAKUPY DOM: domowa lista zakupów, odhaczanie w sklepie, paragony (zdjęcie czyta Claude), raport „czego więcej niż zwykle”
 // Baza: Supabase zadania-rm, tabele dom_* widoczne tylko dla domowników (setup.sql). Odczyt paragonu: funkcja serwer/paragon.
 // Bez config.js albo z ?proba: tryb próbny w tej przeglądarce (paragon „czyta się” przykładowo).
-const WERSJA = 'v6';
+const WERSJA = 'v7';
 const MAX_PLIKOW = 30; // tyle zdjęć/PDF naraz; i tak każdy kawałek AI czyta osobno, po kolei
 
 // kolejność = trasa przez Lidla (06.12.2026): od wejścia warzywa i pieczywo, lodówki, regały, chemia, mrożonki na koniec (nie rozmarzają)
